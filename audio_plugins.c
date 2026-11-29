@@ -187,8 +187,9 @@ long AudioPluginGetPlayTime( struct SAudioPlugin* plugin )
 int AudioPluginModulePlay( struct SAudioPlugin* plugin )
 {
 	int ret;
-	short attl = (short)Soundcmd( LTATTEN, SND_INQUIRE );
-	short attr = (short)Soundcmd( RTATTEN, SND_INQUIRE );
+	BOOL hasSoundcmd = g_hasDma || g_hasGsxb;	/* not on plain ST/STE TOS */
+	short attl = hasSoundcmd ? (short)Soundcmd( LTATTEN, SND_INQUIRE ) : 0;
+	short attr = hasSoundcmd ? (short)Soundcmd( RTATTEN, SND_INQUIRE ) : 0;
 
 	plugin->inBuffer.value = moduleSongNumber = 0;	// first song
 	if( ( ret = AudioPluginCallFunction( plugin->Set ) ) == MXP_OK
@@ -201,8 +202,11 @@ int AudioPluginModulePlay( struct SAudioPlugin* plugin )
 		moduleSongs = 1;
 	}
 
-	Soundcmd( LTATTEN, attl );
-	Soundcmd( RTATTEN, attr );
+	if( hasSoundcmd )
+	{
+		Soundcmd( LTATTEN, attl );
+		Soundcmd( RTATTEN, attr );
+	}
 
 	if( ret == MXP_OK )
 	{
@@ -223,24 +227,15 @@ int AudioPluginModulePlay( struct SAudioPlugin* plugin )
 void AudioPluginVolume( struct SAudioPlugin* plugin )
 {
 	struct SParameter* param;
-	short att;
 
 	if( plugin == NULL || ( param = AudioPluginGetParam( plugin, "Volume" ) ) == NULL || param->Set == NULL )
 	{
 		return;
 	}
 
-	if( !g_hasDma )
-	{
-		/* no CODEC and no driver providing one: Soundcmd() isn't there, the slider can't work */
-		plugin->inBuffer.value = VOLUME_MAX;
-	}
-	else
-	{
-		/* read the same control the panel slider sets (GSXB: master volume) */
-		att = (short)Soundcmd( g_hasGsxb ? LTATTEN + 12 : LTATTEN, SND_INQUIRE );
-		plugin->inBuffer.value = VOLUME_MAX - ( ( att >> 4 ) & ( VOLUME_STAGES - 1 ) );
-	}
+	/* what the panel slider shows: CODEC/GSXB attenuation, or on a plain
+	 * ST/STE (no Soundcmd()) the volume the panel keeps itself */
+	plugin->inBuffer.value = PanelVolumeLevel();
 	AudioPluginCallFunction( param->Set );
 }
 

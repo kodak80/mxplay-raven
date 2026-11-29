@@ -91,11 +91,30 @@ static void PanelActivateObject( WDIALOG* wd, short selectedObj )
 }
 
 /*
+ * Without a CODEC or GSXB there is no Soundcmd() (plain ST/STE TOS), so the
+ * volume is kept here instead. Then the slider still works for plugins that
+ * do their own volume, e.g. MIDI to an external synth.
+ */
+static short softVolume[2] = { VOLUME_MAX, VOLUME_MAX };	/* left, right */
+
+static BOOL PanelHasSoundcmd( void )
+{
+	return g_hasDma || g_hasGsxb;
+}
+
+/*
  * Set current volume as attenuation
  */
 static void PanelVolumeSet( short mode, short volume )
 {
 	volume &= ( VOLUME_STAGES - 1 );
+
+	if( !PanelHasSoundcmd() )
+	{
+		softVolume[mode == RTATTEN ? 1 : 0] = volume;
+		return;
+	}
+
 	volume = VOLUME_MAX - volume;
 
 	if( g_hasGsxb )
@@ -113,6 +132,11 @@ static short PanelVolumeGet( short mode )
 {
 	short att;
 
+	if( !PanelHasSoundcmd() )
+	{
+		return softVolume[mode == RTATTEN ? 1 : 0];
+	}
+
 	if( g_hasGsxb )
 	{
 		mode += 12;
@@ -124,6 +148,14 @@ static short PanelVolumeGet( short mode )
 	att &= ( VOLUME_STAGES - 1 );
 
 	return VOLUME_MAX - att;
+}
+
+/*
+ * Panel volume 0..VOLUME_MAX (left channel), for plugins doing their own volume
+ */
+short PanelVolumeLevel( void )
+{
+	return PanelVolumeGet( LTATTEN );
 }
 
 /*

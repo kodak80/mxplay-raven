@@ -69,6 +69,7 @@ extern void	PanelVolumeDown( void );
 extern void	PanelVolumeUp( void );
 extern void PanelVolumeSlider( short mx );
 extern void	PanelVolumeSliderUpdate( void );
+extern short	PanelVolumeLevel( void );
 extern void LoadAndPlay( void );
 
 #endif
