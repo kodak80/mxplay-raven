@@ -344,9 +344,15 @@ int main( int argc, char* argv[] )
 	/* Application mainloop */
 	while( g_quitApp == FALSE )
 	{
+		BOOL songEnded = FALSE;
+
 		if( g_pCurrAudioPlugin != NULL && g_modulePlaying )
 		{
-			AudioPluginModuleFeed( g_pCurrAudioPlugin );
+			/* plugins that know where the song ends (e.g. MIDI) return MXP_ERROR from Feed() there */
+			if( AudioPluginModuleFeed( g_pCurrAudioPlugin ) == MXP_ERROR && g_modulePaused == FALSE )
+			{
+				songEnded = TRUE;
+			}
 		}
 
 		event = evnt_multi_fast( &evmultIn, g_msgBuffer, &evmultOut );
@@ -424,8 +430,8 @@ int main( int argc, char* argv[] )
 
 		g_mouseClicks = mc;
 
-		/* if we reached playtime */
-		if( g_modulePlaying == TRUE && g_modulePaused == FALSE && TimerGetSubTime() <= 0 )
+		/* if we reached playtime or the plugin says the song has ended */
+		if( g_modulePlaying == TRUE && g_modulePaused == FALSE && ( TimerGetSubTime() <= 0 || songEnded ) )
 		{
 			PanelNext();
 		}

@@ -40,6 +40,7 @@ extern BOOL					LoadAudioModule( char* path, char* filename );
 
 extern long					AudioPluginGetPlayTime( struct SAudioPlugin* plugin );
 extern int					AudioPluginModulePlay( struct SAudioPlugin* plugin );
+extern void					AudioPluginVolume( struct SAudioPlugin* plugin );
 extern int					AudioPluginModuleFeed( struct SAudioPlugin* plugin );
 extern int					AudioPluginModuleStop( struct SAudioPlugin* plugin );
 extern int					AudioPluginModulePause( struct SAudioPlugin* plugin, BOOL pause );

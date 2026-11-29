@@ -206,6 +206,11 @@ void PanelVolumeSliderUpdate( void )
 		redraw_wdobj( g_winDialogs[WD_PANEL], PANEL_VOLUME_SLIDER_BOX );
 
 		oldVol = vol;
+
+		if( g_modulePlaying == TRUE )
+		{
+			AudioPluginVolume( g_pCurrAudioPlugin );	/* e.g. MIDI: hardware can't change its volume */
+		}
 	}
 }
 

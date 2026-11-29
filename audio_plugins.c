@@ -41,6 +41,7 @@
 #include "misc.h"
 #include "info_dialogs.h"
 #include "system.h"
+#include "panel.h"
 #include "debug.h"
 
 char						g_sAudioPluginPath[32] = "plugins\\audio";
@@ -203,7 +204,44 @@ int AudioPluginModulePlay( struct SAudioPlugin* plugin )
 	Soundcmd( LTATTEN, attl );
 	Soundcmd( RTATTEN, attr );
 
+	if( ret == MXP_OK )
+	{
+		AudioPluginVolume( plugin );	/* plugins doing their own volume start at the panel's */
+	}
+
 	return ret;
+}
+
+/*
+ * Tell the plugin the panel volume, for plugins whose output the sound
+ * hardware can't attenuate (e.g. MIDI going to an external synth).
+ * Optional: the plugin exports a parameter named "Volume" (normally without
+ * MXP_FLG_PLG_PARAM/MXP_FLG_MOD_PARAM, so it isn't shown in the dialogs).
+ * Its Set() gets 0..VOLUME_MAX (15) in inBuffer.value: 15 = full volume,
+ * each step down = -1.5 dB, like the Falcon CODEC attenuation.
+ */
+void AudioPluginVolume( struct SAudioPlugin* plugin )
+{
+	struct SParameter* param;
+	short att;
+
+	if( plugin == NULL || ( param = AudioPluginGetParam( plugin, "Volume" ) ) == NULL || param->Set == NULL )
+	{
+		return;
+	}
+
+	if( !g_hasDma )
+	{
+		/* no CODEC and no driver providing one: Soundcmd() isn't there, the slider can't work */
+		plugin->inBuffer.value = VOLUME_MAX;
+	}
+	else
+	{
+		/* read the same control the panel slider sets (GSXB: master volume) */
+		att = (short)Soundcmd( g_hasGsxb ? LTATTEN + 12 : LTATTEN, SND_INQUIRE );
+		plugin->inBuffer.value = VOLUME_MAX - ( ( att >> 4 ) & ( VOLUME_STAGES - 1 ) );
+	}
+	AudioPluginCallFunction( param->Set );
 }
 
 int AudioPluginModuleFeed( struct SAudioPlugin* plugin )
@@ -694,6 +732,11 @@ void AudioPluginGetBaseInfo( struct SAudioPlugin* plugin,
 struct SParameter* AudioPluginGetParam( struct SAudioPlugin* plugin, char* name )
 {
 	struct SParameter* param = plugin->pSParameter;
+
+	if( param == NULL )
+	{
+		return NULL;
+	}
 
 	while( param->pName != NULL )
 	{
